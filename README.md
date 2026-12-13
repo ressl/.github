@@ -12,3 +12,15 @@ else's project belong with its maintainers. The files here do not change the
 licence or ownership of any other repository.
 
 [Projects and contributions](https://github.com/ressl) · [Website](https://ressl.ch)
+
+## Reporting and accessibility
+
+- [Private reporting](SECURITY.md) explains how to flag a concern about these files.
+- [Accessibility](ACCESSIBILITY.md) explains how to request another format or report a barrier.
+
+## Licence
+
+Copyright (c) 2026 Robert Ressl and contributors.
+The original text and templates in this repository are available under the
+[GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`).
+The licence here is for these shared files. Each project retains its own licence.
