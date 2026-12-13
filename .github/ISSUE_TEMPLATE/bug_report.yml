@@ -1,0 +1,31 @@
+name: Bug report
+description: Describe a problem in the project or its documentation.
+body:
+- type: markdown
+  attributes:
+    value: This issue is public. Remove personal data, secrets and private URLs. You can write in English or German. Follow the project’s
+      security policy for private reports. For a fork, use the original project’s reporting channel.
+- type: input
+  id: version
+  attributes:
+    label: Version and environment
+    description: Give the version, branch or commit and relevant platform, if known.
+- type: textarea
+  id: task
+  attributes:
+    label: What were you trying to do?
+    description: Identify the task and the expected result.
+  validations:
+    required: true
+- type: textarea
+  id: result
+  attributes:
+    label: What happened?
+    description: Describe what you saw, including an accessibility barrier if relevant.
+  validations:
+    required: true
+- type: textarea
+  id: example
+  attributes:
+    label: Small example
+    description: List the steps with fictional data. Remove identifying information from any short error message.

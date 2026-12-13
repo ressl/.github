@@ -1,0 +1,26 @@
+name: Feature request
+description: Explain a task that could be easier to complete.
+body:
+- type: markdown
+  attributes:
+    value: This issue is public. Remove personal data, secrets and private URLs. You can write in English or German. Follow the project’s
+      security policy for private reports. For a fork, use the original project’s reporting channel.
+- type: textarea
+  id: task
+  attributes:
+    label: What would you like to do?
+    description: Describe the task and where you get stuck.
+  validations:
+    required: true
+- type: textarea
+  id: outcome
+  attributes:
+    label: What would help?
+    description: Explain the result you would like to see.
+  validations:
+    required: true
+- type: textarea
+  id: current
+  attributes:
+    label: Current approach
+    description: Describe how you handle this today, if applicable.
