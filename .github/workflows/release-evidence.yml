@@ -1,0 +1,105 @@
+name: Release verification files
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: Assemble software inventory and checksums
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the release tag and export the exact Git tree
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            python3 - <<'PYTHON'
+          import os, re
+          core = r'(?:0|[1-9][0-9]*)'
+          identifier = r'(?:' + core + r'|[0-9]*[A-Za-z-][A-Za-z0-9-]*)'
+          pattern = rf'v?{core}\.{core}\.{core}(?:-{identifier}(?:\.{identifier})*)?(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?'
+          if not re.fullmatch(pattern, os.environ['TAG']):
+              raise SystemExit('Use a semantic release tag such as v1.2.3 or v1.2.3-rc.1')
+          PYTHON
+          fi
+          name="${GITHUB_REPOSITORY#*/}"
+          mkdir -p "$RUNNER_TEMP/release-files"
+          git archive --format=tar.gz --prefix="$name/" -o "$RUNNER_TEMP/release-files/$name-source.tar.gz" HEAD
+      - name: Create an SPDX software bill of materials for the checked-out source
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: ${{ runner.temp }}/release-files/source.spdx.json
+          upload-release-assets: false
+          upload-artifact: false
+          dependency-snapshot: false
+      - name: Validate SPDX and checksum the source, inventory and existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-files"
+          jq -e '(.spdxVersion|startswith("SPDX-")) and .SPDXID=="SPDXRef-DOCUMENT"' source.spdx.json >/dev/null
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/names"
+            while IFS= read -r asset; do
+              [[ -z "$asset" ]] && continue
+              [[ "$asset" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || exit 1
+              [[ "$asset" != SHA256SUMS && "$asset" != provenance.jsonl && ! -e "$asset" ]] || exit 1
+              gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$asset"
+            done < "$RUNNER_TEMP/names"
+          fi
+          sha256sum -- * > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Sign the checksum set with GitHub artifact attestations
+        if: github.event_name == 'release'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest
+        with:
+          subject-path: ${{ runner.temp }}/release-files/SHA256SUMS
+          create-storage-record: false
+      - name: Add verification files and generated notes
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-files"
+          cp "$BUNDLE" provenance.jsonl
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${GITHUB_REPOSITORY#*/}-source.tar.gz" source.spdx.json SHA256SUMS provenance.jsonl
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' > "$RUNNER_TEMP/notes"
+          if ! grep -qiE 'Full Changelog|github.com/[^/]+/[^/]+/compare/|<!-- github-generated -->' "$RUNNER_TEMP/notes"; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq '.body' > "$RUNNER_TEMP/changes"
+            if grep -q '[[:alnum:]]' "$RUNNER_TEMP/changes"; then
+              printf '\n<!-- github-generated -->\n' >> "$RUNNER_TEMP/notes"
+              cat "$RUNNER_TEMP/changes" >> "$RUNNER_TEMP/notes"
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes"
+            fi
+          fi
+      - name: Save a short-lived preview without publishing or signing
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verification-preview
+          path: ${{ runner.temp }}/release-files/
+          if-no-files-found: error
+          retention-days: 3

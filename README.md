@@ -18,6 +18,10 @@ licence or ownership of any other repository.
 - [Private reporting](SECURITY.md) explains how to flag a concern about these files.
 - [Accessibility](ACCESSIBILITY.md) explains how to request another format or report a barrier.
 
+## Project automation
+
+[Documentation checks and release verification](project-checks/README.md) are opt-in. Projects reference a reviewed commit of this repository.
+
 ## Licence
 
 Copyright (c) 2026 Robert Ressl and contributors.

@@ -1,0 +1,14 @@
+name: Check project documentation
+description: Check tracked links, the agent index and workflow references
+inputs:
+  online:
+    description: Verify public documentation URLs on a scheduled run
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CHECK_ONLINE: ${{ inputs.online }}
+        ACTION_ROOT: ${{ github.action_path }}
+      run: python3 -I "$ACTION_ROOT/check.py"
